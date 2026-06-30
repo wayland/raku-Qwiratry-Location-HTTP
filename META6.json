@@ -1,0 +1,19 @@
+{
+  "auth": "zef:wayland",
+  "build-depends": [
+  ],
+  "depends": [
+    "HTTP::Tiny",
+    "Qwiratry:ver<0.0.5+>"
+  ],
+  "description": "HTTP and HTTPS location backend for Qwiratry",
+  "name": "Qwiratry--Location--HTTP",
+  "provides": {
+    "Qwiratry::Location::HTTP": "lib/Qwiratry/Location/HTTP.rakumod"
+  },
+  "resources": [
+  ],
+  "test-depends": [
+  ],
+  "version": "0.0.1"
+}

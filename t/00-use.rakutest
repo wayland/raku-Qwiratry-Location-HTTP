@@ -1,0 +1,33 @@
+use Test;
+use Qwiratry::Location;
+use Qwiratry::Location::Base;
+
+plan 11;
+
+use-ok "Qwiratry::Location::HTTP";
+
+isa-ok ::('Qwiratry::Location::HTTP::Source').new, Qwiratry::Location::Base::Source,
+	'shared HTTP source implements the source contract';
+isa-ok ::('Qwiratry::Location::HTTP::Destination').new, Qwiratry::Location::Base::Destination,
+	'shared HTTP destination implements the destination contract';
+
+is Qwiratry::Location.backend-name-for-scheme('http'), 'HTTP',
+	'http scheme is registered to the HTTP backend';
+is Qwiratry::Location.backend-name-for-scheme('HTTPS'), 'HTTP',
+	'https scheme lookup is case-insensitive';
+is Qwiratry::Location.backend-name-from-location('http://example.test/data'), 'HTTP',
+	'http location resolves to the HTTP backend name';
+is Qwiratry::Location.backend-name-from-location('https://example.test/data'), 'HTTP',
+	'https location resolves to the HTTP backend name';
+is Qwiratry::Location.ensure-location(:type<Source>, :location<http://example.test/data>),
+	'Qwiratry::Location::HTTP::Source',
+	'http source is discoverable through the registered HTTP backend';
+is Qwiratry::Location.ensure-location(:type<Destination>, :location<http://example.test/data>),
+	'Qwiratry::Location::HTTP::Destination',
+	'http destination is discoverable through the registered HTTP backend';
+is Qwiratry::Location.ensure-location(:type<Source>, :location<https://example.test/data>),
+	'Qwiratry::Location::HTTP::Source',
+	'https source is discoverable through the registered HTTP backend';
+is Qwiratry::Location.ensure-location(:type<Destination>, :location<https://example.test/data>),
+	'Qwiratry::Location::HTTP::Destination',
+	'https destination is discoverable through the registered HTTP backend';

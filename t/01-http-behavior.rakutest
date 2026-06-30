@@ -1,0 +1,99 @@
+use Test;
+use lib 'lib';
+
+use Qwiratry::Location;
+use Qwiratry::Location::HTTP;
+use X::Qwiratry;
+
+plan 6;
+
+sub listen-socket(--> List) {
+	my $start = 41000 + ($*PID % 1000);
+	for $start .. $start + 100 -> $port {
+		my $socket = try IO::Socket::INET.new(:listen, :localhost<127.0.0.1>, :localport($port));
+		return ($socket, $port) with $socket;
+	}
+	die 'Unable to allocate a local HTTP test port';
+}
+
+sub read-request(IO::Socket::INET:D $conn --> Hash:D) {
+	my $data = $conn.recv;
+	while !$data.contains("\r\n\r\n") {
+		$data ~= $conn.recv;
+	}
+
+	my ($head, $body) = $data.split("\r\n\r\n", 2);
+	my @lines = $head.lines;
+	my $request-line = @lines.shift // '';
+	my %headers;
+	for @lines -> $line {
+		if $line ~~ /^ (<-[\:]>+) ':' \s* (.*) $/ {
+			%headers{~$0.lc} = ~$1;
+		}
+	}
+
+	my $length = +(%headers<content-length> // 0);
+	while $body.encode.bytes < $length {
+		$body ~= $conn.recv;
+	}
+	%(request-line => $request-line, body => $body)
+}
+
+sub respond(IO::Socket::INET:D $conn, Int:D $status, Str:D $reason, Str:D $body) {
+	my $bytes = $body.encode.bytes;
+	$conn.print: "HTTP/1.1 $status $reason\r\n";
+	$conn.print: "Content-Type: text/plain; charset=UTF-8\r\n";
+	$conn.print: "Content-Length: $bytes\r\n";
+	$conn.print: "Connection: close\r\n";
+	$conn.print: "\r\n";
+	$conn.print: $body;
+	$conn.close;
+}
+
+my ($server, $port) = listen-socket;
+my $seen = Channel.new;
+
+my $service = start {
+	CATCH {
+		default {
+			note "HTTP test server failed: $_";
+			.rethrow;
+		}
+	}
+
+	for ^3 {
+		my $conn = $server.accept;
+		my %request = read-request($conn);
+		$seen.send(%request);
+
+		given %request<request-line> {
+			when /^ 'GET /data ' / {
+				respond($conn, 200, 'OK', 'source-body');
+			}
+			when /^ 'POST /sink ' / {
+				respond($conn, 200, 'OK', 'accepted');
+			}
+			default {
+				respond($conn, 404, 'Not Found', 'missing');
+			}
+		}
+	}
+	$server.close;
+}
+
+my $base = "http://127.0.0.1:$port";
+my $source = Qwiratry::Location.make(:type<Source>, :location("$base/data"));
+my $destination = Qwiratry::Location.make(:type<Destination>, :location("$base/sink"));
+
+is $source.read("$base/data"), 'source-body', 'source reads response body from GET';
+like $seen.receive<request-line>, /^ 'GET /data ' /, 'source issues a GET request';
+
+is $destination.write("$base/sink", 'payload'), 'payload', 'destination returns original content';
+my %post = $seen.receive;
+like %post<request-line>, /^ 'POST /sink ' /, 'destination defaults to POST';
+is %post<body>, 'payload', 'destination sends content as request body';
+
+throws-like { $source.read("$base/missing") }, X::Qwiratry::IO::LocationError,
+	'non-success responses throw Qwiratry location errors';
+
+await $service;
