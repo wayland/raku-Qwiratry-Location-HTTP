@@ -1,0 +1,106 @@
+use Test;
+use lib 'lib';
+
+use Qwiratry::Operator::Capability;
+use Qwiratry::Query::Slang;
+use X::Qwiratry;
+
+plan 7;
+
+sub listen-socket(--> List) {
+	my $start = 41000 + ($*PID % 1000);
+	for $start .. $start + 100 -> $port {
+		my $socket = try IO::Socket::INET.new(:listen, :localhost<127.0.0.1>, :localport($port));
+		return ($socket, $port) with $socket;
+	}
+	die 'Unable to allocate a local HTTP test port';
+}
+
+sub read-request(IO::Socket::INET:D $conn --> Hash:D) {
+	my $data = $conn.recv;
+	while !$data.contains("\r\n\r\n") {
+		$data ~= $conn.recv;
+	}
+
+	my ($head, $body) = $data.split("\r\n\r\n", 2);
+	my @lines = $head.lines;
+	my $request-line = @lines.shift // '';
+	my %headers;
+	for @lines -> $line {
+		if $line ~~ /^ (<-[\:]>+) ':' \s* (.*) $/ {
+			%headers{~$0.lc} = ~$1;
+		}
+	}
+
+	my $length = +(%headers<content-length> // 0);
+	while $body.encode.bytes < $length {
+		$body ~= $conn.recv;
+	}
+	%(request-line => $request-line, body => $body)
+}
+
+sub respond(IO::Socket::INET:D $conn, Int:D $status, Str:D $reason, Str:D $body) {
+	my $bytes = $body.encode.bytes;
+	$conn.print: "HTTP/1.1 $status $reason\r\n";
+	$conn.print: "Content-Type: text/plain; charset=UTF-8\r\n";
+	$conn.print: "Content-Length: $bytes\r\n";
+	$conn.print: "Connection: close\r\n";
+	$conn.print: "\r\n";
+	$conn.print: $body;
+	$conn.close;
+}
+
+my ($server, $port) = listen-socket;
+my $seen = Channel.new;
+
+my $service = start {
+	CATCH {
+		default {
+			note "HTTP test server failed: $_";
+			.rethrow;
+		}
+	}
+
+	for ^3 {
+		my $conn = $server.accept;
+		my %request = read-request($conn);
+		$seen.send(%request);
+
+		given %request<request-line> {
+			when /^ 'GET /data ' / {
+				respond($conn, 200, 'OK', 'operator-source-body');
+			}
+			when /^ 'POST /sink ' / {
+				respond($conn, 200, 'OK', 'accepted');
+			}
+			default {
+				respond($conn, 404, 'Not Found', 'missing');
+			}
+		}
+	}
+	$server.close;
+}
+
+my $base = "http://127.0.0.1:$port";
+
+lives-ok {
+	query-ast({ ⮳ "https://example.test/data" })
+}, 'query-ast preserves https source operators when the HTTP backend is loaded';
+
+is execute(⮳ "$base/data"), 'operator-source-body',
+	'source operator reads response body from GET';
+like $seen.receive<request-line>, /^ 'GET /data ' /,
+	'source operator issues a GET request';
+
+is execute('operator-payload' ⮷ "$base/sink"), 'operator-payload',
+	'destination operator returns original content after POST';
+my %post = $seen.receive;
+like %post<request-line>, /^ 'POST /sink ' /,
+	'destination operator defaults to POST';
+is %post<body>, 'operator-payload',
+	'destination operator sends content as request body';
+
+throws-like { execute(⮳ "$base/missing") }, X::Qwiratry::IO::LocationError,
+	'non-success responses throw through the source operator';
+
+await $service;

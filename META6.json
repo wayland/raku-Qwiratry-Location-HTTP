@@ -4,6 +4,7 @@
   ],
   "depends": [
     "HTTP::Tiny",
+    "IO::Socket::SSL:ver<0.0.2+>",
     "Qwiratry:ver<0.0.5+>"
   ],
   "description": "HTTP and HTTPS location backend for Qwiratry",
@@ -15,5 +16,5 @@
   ],
   "test-depends": [
   ],
-  "version": "0.0.1"
+  "version": "0.0.2"
 }

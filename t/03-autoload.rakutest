@@ -1,0 +1,27 @@
+use Test;
+use lib 'lib';
+
+use Qwiratry::Location;
+use Qwiratry::Query::Slang;
+
+plan 5;
+
+my $http-installed = $*REPO.repo-chain.grep(*.^can('installed'))
+	.map(*.installed).flat
+	.grep({ ?($_.meta<provides><Qwiratry::Location::HTTP>) }).so;
+unless $http-installed {
+	skip-rest 'Qwiratry::Location::HTTP is not installed';
+}
+
+is Qwiratry::Location.backend-name-for-scheme('https'), 'HTTP',
+	'https scheme resolves after autoloading installed HTTP backend';
+is Qwiratry::Location.backend-name-from-location('https://example.test/data'), 'HTTP',
+	'https location resolves to the HTTP backend without explicit use';
+ok 'HTTP' (elem) Qwiratry::Location.backends(:type<Source>),
+	'HTTP source backend is discovered from installed provides';
+ok 'HTTP' (elem) Qwiratry::Location.backends(:type<Destination>),
+	'HTTP destination backend is discovered from installed provides';
+
+lives-ok {
+	query-ast({ ⮳ 'https://example.test/data' })
+}, 'query-ast preserves https source operators after autoload discovery';

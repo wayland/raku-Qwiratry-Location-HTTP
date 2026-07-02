@@ -10,6 +10,20 @@ This changelog follows the shape of Keep a Changelog, adapted to Rakudoc.
 Versions use the C<META6.json> version number and release tags use the
 C<release-x.y.z> convention.
 
+=head1 0.0.2 - 2026-07-02
+
+=head2 Added
+
+=item Declares C<IO::Socket::SSL:ver<0.0.2+>> so L<HTTP::Tiny> can perform HTTPS
+requests instead of failing with an internal transport error.
+
+=item Tests for query slang I/O operators: source reads via C<⮳>, destination
+writes via C<⮷>, and C<query-ast> preservation for HTTPS source operators.
+
+=item Tests that C<http://> and C<https://> scheme resolution and backend
+discovery work through Qwiratry autoload without an explicit C<use> of this
+module.
+
 =head1 0.0.1 - 2026-06-30
 
 =head2 Added
