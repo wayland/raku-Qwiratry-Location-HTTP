@@ -1,0 +1,19 @@
+# Shared Qwiratry location contract, provided by the Qwiratry::Test kit.
+# Live GET/POST behaviour (against an embedded server) lives in
+# t/02-io-operators.rakutest; here we cover the offline contract: discovery,
+# factory/base-class inheritance, and scheme resolution.
+use Test;
+use lib 'lib';
+
+use Qwiratry::Location::HTTP;
+use Qwiratry::Test::Location;
+
+conforms-to-location-contract(
+    backend         => 'HTTP',
+    scheme          => 'https',
+    sample-location => 'https://example.test/data',
+    :readable,
+    :writable,
+);
+
+done-testing;
