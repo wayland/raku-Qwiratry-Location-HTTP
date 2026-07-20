@@ -15,7 +15,7 @@
     }
   },
   "description": "HTTP and HTTPS location backend for Qwiratry",
-  "name": "Qwiratry--Location--HTTP",
+  "name": "Qwiratry::Location::HTTP",
   "provides": {
     "Qwiratry::Location::HTTP": "lib/Qwiratry/Location/HTTP.rakumod"
   },

@@ -28,7 +28,7 @@ module.
 
 =head2 Added
 
-=item Initial release of the C<Qwiratry--Location--HTTP> distribution, providing
+=item Initial release of the C<Qwiratry::Location::HTTP> distribution, providing
 C<Qwiratry::Location::HTTP> as an HTTP and HTTPS location backend for Qwiratry.
 
 =item Registers both C<http://> and C<https://> URI schemes through
